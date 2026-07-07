@@ -1,5 +1,5 @@
 {
-    "name": "friendsofcat/opensearch-client",
+    "name": "wonsulting/opensearch-client",
     "description": "The official PHP OpenSearch client integrated with Laravel",
     "keywords": [
         "laravel",
