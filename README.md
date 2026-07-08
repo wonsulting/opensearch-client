@@ -11,17 +11,20 @@ The official PHP OpenSearch client integrated with Laravel.
 
 ## Compatibility
 
-The current version of OpenSearch Client has been tested with the following configuration:
+| Requirement | Supported versions |
+| --- | --- |
+| PHP | 8.2 – 8.4 |
+| Laravel | 11 – 13 |
+| OpenSearch (opensearch-php client) | 2.x |
 
-* PHP 7.4-8.x
-* Opensearch 2.x
+> Laravel 13 requires PHP 8.3 or newer.
 
 ## Installation
 
 The library can be installed via Composer:
 
 ```bash
-composer require friendsofcat/opensearch-client
+composer require wonsulting/opensearch-client
 ```
 
 ## Configuration
