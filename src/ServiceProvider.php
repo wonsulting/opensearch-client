@@ -2,6 +2,7 @@
 
 namespace OpenSearch\Laravel\Client;
 
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider as AbstractServiceProvider;
 
 final class ServiceProvider extends AbstractServiceProvider
@@ -11,7 +12,7 @@ final class ServiceProvider extends AbstractServiceProvider
     /**
      * {@inheritDoc}
      */
-    public function __construct($app)
+    public function __construct(Application $app)
     {
         parent::__construct($app);
 
@@ -21,7 +22,7 @@ final class ServiceProvider extends AbstractServiceProvider
     /**
      * {@inheritDoc}
      */
-    public function register()
+    public function register(): void
     {
         $this->mergeConfigFrom(
             $this->configPath,
@@ -31,10 +32,7 @@ final class ServiceProvider extends AbstractServiceProvider
         $this->app->singletonIf(ClientBuilderInterface::class, ClientBuilder::class);
     }
 
-    /**
-     * @return void
-     */
-    public function boot()
+    public function boot(): void
     {
         $this->publishes([
             $this->configPath => config_path(basename($this->configPath)),

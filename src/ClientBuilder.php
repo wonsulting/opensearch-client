@@ -8,7 +8,10 @@ use OpenSearch\ClientBuilder as BaseClientBuilder;
 
 class ClientBuilder implements ClientBuilderInterface
 {
-    protected array $cache;
+    /**
+     * @var array<string, Client>
+     */
+    protected array $cache = [];
 
     public function default(): Client
     {
