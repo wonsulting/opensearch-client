@@ -6,10 +6,9 @@ use ErrorException;
 use OpenSearch\Client;
 use OpenSearch\Laravel\Client\ClientBuilder;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
 
-/**
- * @covers \OpenSearch\Client\ClientBuilder
- */
+#[CoversClass(ClientBuilder::class)]
 final class ClientBuilderTest extends TestCase
 {
     private ClientBuilder $clientBuilder;
