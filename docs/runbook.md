@@ -74,14 +74,14 @@ is out of scope here).
 
 ## CI ↔ composer-script mapping
 
-Workflows live in `.github/workflows/`. The three quality workflows trigger on push to any
-branch **except `master`** (`branches: ['**', '!master']`, `tags-ignore: '*.*'`).
+Workflows live in `.github/workflows/`. The three quality workflows trigger on pushes to
+`master` and on pull requests targeting `master` (`branches: ['master']`).
 
 | Workflow | Trigger | Runs |
 | --- | --- | --- |
-| `code-style.yml` | push, non-`master` | `composer check-style` (PHP 8.3) |
-| `static-analysis.yml` | push, non-`master` | `composer analyse` (PHP 8.3) |
-| `test.yml` | push, non-`master` | matrix install + `composer test` |
+| `code-style.yml` | push to `master` + PR → `master` | `composer check-style` (PHP 8.3) |
+| `static-analysis.yml` | push to `master` + PR → `master` | `composer analyse` (PHP 8.3) |
+| `test.yml` | push to `master` + PR → `master` | matrix install + `composer test` |
 | `stale.yml` | daily cron (`0 0 * * *`) | `actions/stale` (mark stale after 30d, close after 7d) |
 
 `test.yml` installs deps per matrix cell with
@@ -97,11 +97,6 @@ major encodes the Laravel line — 9 = L11, 10 = L12, 11 = L13):
 | 8.4 | 10.0 (Laravel 12) | 11.0 |
 | 8.3 | 11.0 (Laravel 13) | 12.0 |
 | 8.4 | 11.0 (Laravel 13) | 12.0 |
-
-**Known CI debt (not fixed here):** the workflows use deprecated action versions
-(`actions/checkout@v2`, `actions/cache@v2`, `shivammathur/setup-php@v2`) and the deprecated
-`::set-output` command, and the `!master` filter means the quality workflows do not run on
-pushes to the default branch itself.
 
 ## Local smoke test against Docker OpenSearch
 
