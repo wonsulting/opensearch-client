@@ -8,6 +8,7 @@ The official PHP OpenSearch client integrated with Laravel.
 * [Installation](#installation)
 * [Configuration](#configuration)
 * [Usage](#usage)
+* [Documentation](#documentation)
 
 ## Compatibility
 
@@ -114,3 +115,10 @@ class CreateIndex extends Command
     }
 }
 ```
+
+## Documentation
+
+Maintainer-facing docs live in [`docs/`](docs/):
+
+* [Architecture](docs/architecture.md) — package internals, the three classes, DI flow, config schema, and caching semantics.
+* [Runbook](docs/runbook.md) — setup, tests, quality tooling, CI mapping, smoke test, and release process.
