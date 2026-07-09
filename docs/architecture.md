@@ -11,26 +11,27 @@ cached `OpenSearch\Client` instance through Laravel's service container. It is *
 query builder, ODM, or migration tool — once you hold the `OpenSearch\Client` you are
 talking to the SDK directly.
 
-The entire package is three source classes, one config file, and one unit test.
+The entire package is four source classes, one config file, and one unit test.
 
 ## Directory layout
 
 ```
 src/
-  ClientBuilderInterface.php   # the contract consumers type-hint
-  ClientBuilder.php            # the default implementation
-  ServiceProvider.php          # Laravel registration + config publishing
+  ClientBuilderInterface.php        # the contract consumers type-hint
+  ClientBuilder.php                 # the default implementation
+  InvalidConfigurationException.php # thrown on invalid/legacy connection config
+  ServiceProvider.php               # Laravel registration + config publishing
 config/
-  opensearch.client.php        # publishable/mergeable default config
+  opensearch.client.php             # publishable/mergeable default config
 tests/Unit/
-  ClientBuilderTest.php        # PHPUnit + Orchestra Testbench
-.github/workflows/             # CI: code-style, static-analysis, test, stale
+  ClientBuilderTest.php             # PHPUnit + Orchestra Testbench
+.github/workflows/                  # CI: code-style, static-analysis, test, stale
 ```
 
 Root also holds the tooling configs (`composer.json`, `phpunit.xml.dist`,
 `phpstan.neon.dist`, `.php-cs-fixer.dist.php`) documented in the [runbook](runbook.md).
 There is deliberately no Facade, no `Console/`, and no `Http/` — the surface area is an
-interface, its implementation, and a service provider.
+interface, its implementation, a small exception, and a service provider.
 
 PSR-4 root namespace: `OpenSearch\Laravel\Client\` → `src/`.
 
@@ -59,18 +60,32 @@ Both return the SDK's `OpenSearch\Client`, not a package-specific type.
 
 The default implementation, bound to the interface by the service provider.
 
-- `protected array $cache;` — a per-instance map of built clients, keyed by connection
-  name. It is a typed property with no default value; `isset()` on it before first
-  assignment safely returns `false`.
+- **Constructor:** injects `Illuminate\Contracts\Config\Repository $config` and an optional
+  `?OpenSearch\ClientFactoryInterface $factory = null`. Both are resolved by the container
+  when the service provider's `singletonIf` binding builds this class (see
+  [Registration / DI flow](#registration--di-flow)).
+- `protected array $cache = [];` — a per-instance map of built clients, keyed by connection
+  name.
 - `default()` — reads `opensearch.client.default` from config, throws
-  `ErrorException('Default connection name is invalid or missing.')` if it is not a
-  string, then delegates to `connection($name)`. Because it delegates, the default
+  `InvalidConfigurationException('Default connection name is invalid or missing.')` if it is
+  not a string, then delegates to `connection($name)`. Because it delegates, the default
   client is cached under its *resolved* name (e.g. `default`), not a literal `'default'`.
 - `connection(string $name)` — cache-first: returns `$this->cache[$name]` if present;
-  otherwise reads `opensearch.client.connections.{$name}`, throws
-  `ErrorException("Configuration for connection {$name} is invalid or missing.")` if that
-  config is not an array, builds the client via
-  `OpenSearch\ClientBuilder::fromConfig($config)`, stores it in the cache, and returns it.
+  otherwise reads `opensearch.client.connections.{$name}` and, throwing
+  `InvalidConfigurationException` on any of these, builds and caches a client:
+  - config missing / not an array → *"Configuration for connection {$name} is invalid or missing."*
+  - a legacy **`hosts`** key is present → an actionable error (the PSR-18 API expresses exactly
+    one `base_uri`; a `hosts` list cannot be represented and must not be silently dropped).
+  - `base_uri` missing / empty / not a string.
+
+  It then pops `retries` from the options (mapping it to the factory's `maxRetries`), and builds
+  the client via the injected factory, or `new OpenSearch\GuzzleClientFactory($maxRetries)` when
+  none was bound: `$factory->create($options)`.
+
+### `InvalidConfigurationException` (`src/InvalidConfigurationException.php`)
+
+A `final` `extends \InvalidArgumentException`. Raised by `ClientBuilder` for every
+misconfiguration case above, replacing the previous ad-hoc `\ErrorException`.
 
 ### `ServiceProvider` (`src/ServiceProvider.php`)
 
@@ -97,6 +112,13 @@ A `final` provider registered via Laravel package auto-discovery.
 4. **Resolution.** A consumer type-hints `ClientBuilderInterface` (constructor/method
    injection or `app(ClientBuilderInterface::class)`) and calls `default()` or
    `connection('name')` to obtain an `OpenSearch\Client`.
+5. **Factory escape hatch.** When the container builds `ClientBuilder` it auto-wires the
+   constructor: `Illuminate\Contracts\Config\Repository` resolves via its core `config` alias,
+   and the optional `?OpenSearch\ClientFactoryInterface $factory` resolves to whatever is bound
+   to that interface — or to `null` when nothing is bound (the container returns the default
+   because the parameter is nullable and unbound interfaces are not instantiable). An app that
+   binds its own `ClientFactoryInterface` (Symfony HTTP client, AWS SigV4 signing, a logger)
+   before first resolution has that factory injected instead of the default `GuzzleClientFactory`.
 
 Because the binding is a singleton, exactly one `ClientBuilder` — and therefore one client
 cache — exists per application instance. This is verified in the test suite: resolving
@@ -111,9 +133,7 @@ return [
     'default' => env('OPENSEARCH_CONNECTION', 'default'),
     'connections' => [
         'default' => [
-            'hosts' => [
-                env('OPENSEARCH_HOST', 'localhost:9200'),
-            ],
+            'base_uri' => env('OPENSEARCH_BASE_URI', 'http://localhost:9200'),
         ],
     ],
 ];
@@ -122,16 +142,20 @@ return [
 | Config key | Default | Env var |
 | --- | --- | --- |
 | `opensearch.client.default` | `'default'` | `OPENSEARCH_CONNECTION` |
-| `opensearch.client.connections.<name>` | `{ ... }` (verbatim `fromConfig` array) | — |
-| `opensearch.client.connections.default.hosts[0]` | `'localhost:9200'` | `OPENSEARCH_HOST` |
+| `opensearch.client.connections.<name>` | `{ ... }` (factory options array) | — |
+| `opensearch.client.connections.default.base_uri` | `'http://localhost:9200'` | `OPENSEARCH_BASE_URI` |
 
 - `default` must be a string, or `default()` throws.
-- Each entry under `connections` is an associative array passed **verbatim** to
-  `OpenSearch\ClientBuilder::fromConfig()`. Accepted keys are therefore whatever the
-  opensearch-php SDK supports — e.g. `hosts`, `httpClientOptions`, `basicAuthentication`,
-  `retries`, `sslVerification`. The README shows a `httpClientOptions` (Guzzle) example.
-- `hosts` is an array of `host:port` strings and may list multiple hosts for a connection
-  pool; the shipped default has a single host driven by `OPENSEARCH_HOST`.
+- Each entry under `connections` is the options array for the SDK's PSR-18
+  `OpenSearch\GuzzleClientFactory::create()`:
+  - `base_uri` — **required**, a single URI with an explicit scheme.
+  - `auth`, `verify`, and any other Guzzle request option pass straight through.
+  - `retries` — the one package-level key; popped from the options and applied as the
+    factory's `maxRetries` constructor argument (never sent to Guzzle). Honored only on the
+    default `GuzzleClientFactory` path; a bound custom factory owns its own retry policy.
+- The legacy multi-host `hosts` key is **removed**. A connection that still contains it throws
+  `InvalidConfigurationException` — the new API expresses exactly one host per connection, so a
+  `hosts` list cannot be represented and is never silently truncated.
 
 ## Multi-connection and per-name caching semantics
 
@@ -139,7 +163,7 @@ return [
   cache and returns the exact same `OpenSearch\Client` object. Config for a name is read
   only once, at first build.
 - **Different name → separate build and cache slot.** Each distinct name gets its own
-  `fromConfig` build and its own cached client; the clients are independent objects.
+  factory `create()` build and its own cached client; the clients are independent objects.
 - **`default()` shares the cache.** `default()` resolves the name then calls
   `connection($name)`, so `default()` and `connection('<that name>')` return the same
   cached object. (Verified in the test suite.)
@@ -160,16 +184,17 @@ Consequences:
 
 ## Underlying SDK
 
-All client construction is delegated to the SDK's `OpenSearch\ClientBuilder::fromConfig()`
-(imported as `BaseClientBuilder`); this package only selects the config array by connection
-name and caches the result. The SDK is pinned in `composer.json` as
-`opensearch-project/opensearch-php: ^2.1`.
+All client construction is delegated to the SDK's PSR-18 factory API — by default
+`OpenSearch\GuzzleClientFactory::create()`, or a custom `OpenSearch\ClientFactoryInterface`
+when one is bound. This package only selects the options array by connection name, maps
+`retries` to the factory's `maxRetries`, and caches the result. The SDK is pinned in
+`composer.json` as `opensearch-project/opensearch-php: ^2.6`, and `guzzlehttp/guzzle: ^7.8`
+provides the PSR-18 client the default factory needs.
 
-## Planned changes
+## History
 
-This package is being modernized. The SDK's `OpenSearch\ClientBuilder` is hard-deprecated in
-opensearch-php 2.4.0 and removed in SDK 3.0. A future **v3.0.0** migrates to the SDK's
-PSR-18 factory API, which is a config break: the per-connection `hosts` array becomes a
-single `base_uri`, and the `OPENSEARCH_HOST` env var becomes `OPENSEARCH_BASE_URI`. The
-`ClientBuilderInterface` contract is unchanged across that migration. This document
-describes the current (2.x) architecture; it will be revised when v3.0.0 lands.
+**v3.0.0** migrated off the SDK's `OpenSearch\ClientBuilder`, which is hard-deprecated in
+opensearch-php 2.4.0 (fires `E_USER_DEPRECATED` on class load) and removed in SDK 3.0, to the
+PSR-18 factory API. That was a deliberate config break: the per-connection `hosts` array became
+a single `base_uri`, and the `OPENSEARCH_HOST` env var became `OPENSEARCH_BASE_URI`. The
+`ClientBuilderInterface` contract was left unchanged, so consumer code kept working.
