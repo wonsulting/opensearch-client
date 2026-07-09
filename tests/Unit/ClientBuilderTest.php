@@ -125,6 +125,38 @@ final class ClientBuilderTest extends TestCase
         );
     }
 
+    public function test_distinct_connection_names_get_distinct_cached_clients(): void
+    {
+        // The shared recordingFactory() returns one stub for every call, so it cannot
+        // distinguish clients by name; this local factory hands back a fresh stub per
+        // create() and counts calls. The closure is bound to this TestCase's scope, so
+        // it can reach the protected createStub() that an anonymous class cannot.
+        $makeClient = fn (): Client => $this->createStub(Client::class);
+        $factory = new class($makeClient) implements ClientFactoryInterface {
+            public int $calls = 0;
+
+            public function __construct(private \Closure $make)
+            {
+            }
+
+            public function create(array $options): Client
+            {
+                $this->calls++;
+
+                return ($this->make)();
+            }
+        };
+        $builder = new ClientBuilder($this->app['config'], $factory);
+
+        $read = $builder->connection('read');
+        $readAgain = $builder->connection('read');
+        $write = $builder->connection('write');
+
+        $this->assertSame($read, $readAgain);   // per-name cache hit — "read" built once
+        $this->assertNotSame($read, $write);    // distinct name → distinct client
+        $this->assertSame(2, $factory->calls);  // "read" and "write" each built exactly once
+    }
+
     public function test_exception_is_thrown_when_the_default_name_is_not_a_string(): void
     {
         $this->app['config']->set('opensearch.client.default', ['not-a-string']);
