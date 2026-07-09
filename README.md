@@ -36,26 +36,40 @@ To change the client settings you need to publish the configuration file first:
 php artisan vendor:publish --provider="OpenSearch\Laravel\Client\ServiceProvider"
 ```
 
-In the newly created `config/opensearch.client.php` file you can define the default connection name.
+In the newly created `config/opensearch.client.php` file you can define the default connection name and one options array per connection.
 
 ```php
 return [
     'default' => env('OPENSEARCH_CONNECTION', 'default'),
     'connections' => [
         'default' => [
-            'hosts' => [
-                env('OPENSEARCH_HOST', 'localhost:9200'),
-            ],
-            // you can also set HTTP client options (which is Guzzle by default) as follows
-            'httpClientOptions' => [
-                'timeout' => 2,
-            ],
+            'base_uri' => env('OPENSEARCH_BASE_URI', 'http://localhost:9200'),
+            // Optional — any Guzzle request option passes through to the factory:
+            // 'auth' => [env('OPENSEARCH_USERNAME'), env('OPENSEARCH_PASSWORD')],
+            // 'verify' => env('OPENSEARCH_VERIFY_TLS', true),
+            // 'retries' => (int) env('OPENSEARCH_RETRIES', 0),
         ],
     ],
 ];
 ```
 
-If you need more control over the client creation, you can create your own client builder:
+Each connection is the options array for the SDK's PSR-18 `OpenSearch\GuzzleClientFactory`. `base_uri` is required
+(a single URI with an explicit scheme); `auth`, `verify`, and any other Guzzle request option pass straight through.
+`retries` is the one package-level key — it is applied as the factory's `maxRetries`, not sent to Guzzle.
+
+> **Migrating from v2.x:** the per-connection `hosts` array was replaced by a single `base_uri`, and `OPENSEARCH_HOST`
+> became `OPENSEARCH_BASE_URI`. A connection that still contains a `hosts` key throws `InvalidConfigurationException`
+> rather than silently dropping hosts — the new API expresses exactly one host per connection.
+
+To swap the HTTP client (e.g. Symfony), add AWS SigV4 signing, or attach a logger, bind your own
+`OpenSearch\ClientFactoryInterface` in the container and `ClientBuilder` will use it instead of the default
+`GuzzleClientFactory`:
+
+```php
+$this->app->bind(OpenSearch\ClientFactoryInterface::class, fn () => new OpenSearch\SymfonyClientFactory());
+```
+
+If you need still more control over the client creation, you can create your own client builder:
 
 ```php
 // see OpenSearch\Laravel\Client\ClientBuilder for the reference

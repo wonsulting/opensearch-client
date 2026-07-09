@@ -31,9 +31,12 @@ composer test           # ./vendor/bin/phpunit --testdox
 composer test-coverage  # ./vendor/bin/phpunit --testdox --coverage-text
 ```
 
-- `composer test` — expected result: `OK (3 tests, 3 assertions)`, with the three testdox
-  lines ("Client with default connection can be built", "…existing connection…",
-  "Exception is thrown when building client with non existing connection").
+- `composer test` — expected result: `OK (13 tests, 20 assertions)`, covering the config →
+  factory-options translation (`base_uri`, `auth`/`verify` passthrough, `retries` stripping),
+  per-name caching, the `InvalidConfigurationException` cases (non-string default, missing
+  config, legacy `hosts` key, missing `base_uri`), a real `GuzzleClientFactory` build, a
+  no-`E_USER_DEPRECATED` regression, and container resolution through the service provider
+  (default-factory fallback + a bound `ClientFactoryInterface` escape hatch).
 - `composer test-coverage` — **requires a coverage driver (Xdebug or PCOV)**. With one, it
   prints a text coverage table then `OK`. Without a driver it fails:
   `Warning: No code coverage driver available` → `No tests executed!` → exit code 1. CI
@@ -109,7 +112,7 @@ docker run -p 9200:9200 -e discovery.type=single-node opensearchproject/opensear
 
 Then, from a consuming Laravel app that has this package installed and its config published
 (`php artisan vendor:publish --provider="OpenSearch\Laravel\Client\ServiceProvider"`, with
-`OPENSEARCH_HOST=localhost:9200`), exercise a live call via `php artisan tinker`:
+`OPENSEARCH_BASE_URI=http://localhost:9200`), exercise a live call via `php artisan tinker`:
 
 ```php
 $client = app(OpenSearch\Laravel\Client\ClientBuilderInterface::class)->default();
@@ -120,10 +123,10 @@ $client->indices()->create(['index' => 'smoke']);
 `$client->info()` returning the cluster metadata confirms end-to-end connectivity.
 
 The **client-side half** of this flow — dependencies resolving, config publishing, and
-`ClientBuilderInterface` resolving to an `OpenSearch\Client` pointed at `localhost:9200`
-from the shipped default config — is covered without a running node and was verified while
-writing this doc using the package's Testbench harness. Only the live `info()` / index
-calls require the Docker node.
+`ClientBuilderInterface` resolving to an `OpenSearch\Client` pointed at
+`http://localhost:9200` from the shipped default config — is covered without a running node
+and was verified while writing this doc using the package's Testbench harness. Only the live
+`info()` / index calls require the Docker node.
 
 ## Release process
 
