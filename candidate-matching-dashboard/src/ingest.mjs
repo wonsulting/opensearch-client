@@ -35,7 +35,7 @@ const FIELD_MAP = {
   lastName: ['Last Name'],
   email: ['*Email', 'Email'],
   linkedin: ['*Your LinkedIn URL', '*LinkedIn URL', '*What is your Updated LinkedIn Profile?'],
-  dateCreated: [config.dateColumn], // Column H "Date Created" by default
+  dateCreated: [config.dateColumn], // "*first_purchase_date" by default (see config.mjs)
   revisedResumeDoc: ['*Revised Resume Doc'],
   resumeLink: [
     '*Please provide the Google Drive link to your finalized resume received from your coach.',

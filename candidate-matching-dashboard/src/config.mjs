@@ -21,15 +21,13 @@ export const config = {
   concurrency: int(process.env.MATCH_CONCURRENCY, 4),
 
   // --- Data / eligibility -------------------------------------------------
-  // Only include members whose sheet "Date Created" (Column H) is within this
-  // many months of today. Per the program owner's instruction.
-  //
-  // NOTE: In the current export, Column H looks like the sheet-export date (it
-  // is identical across rows), which would make this filter a no-op. If that is
-  // the case, set DATE_COLUMN to a real per-person date such as
-  // "*first_purchase_date" and re-run ingest.
+  // Only include members whose per-person date is within this many months of
+  // today. We use "*first_purchase_date" (when they joined the program) because
+  // Column H ("Date Created") is the sheet-export date and is identical across
+  // rows, which would make the window a no-op. Override with DATE_COLUMN if you
+  // want a different column (e.g. 'Date Created' or '*Last Engaged Date').
   dateWindowMonths: int(process.env.DATE_WINDOW_MONTHS, 12),
-  dateColumn: process.env.DATE_COLUMN || 'Date Created',
+  dateColumn: process.env.DATE_COLUMN || '*first_purchase_date',
 
   // If true, only candidates whose resume document was accessible ("open") are
   // ingested. If false (default), locked-resume members are still included and

@@ -23,8 +23,8 @@ Paste JD ──▶ 1. Claude parses the JD into structured requirements (skills,
              4. Dashboard shows the top 5–10, sorted by score
 ```
 
-Only members whose sheet **"Date Created" (Column H)** is within the **last 12
-months** are eligible. Locked/unshared resumes are skipped — those members are
+Only members whose **`*first_purchase_date`** is within the **last 12 months**
+are eligible (see the note below on why not Column H). Locked/unshared resumes are skipped — those members are
 still matched on their structured profile (target roles, top skills, background
 summary), and the card is flagged `profile only`.
 
@@ -93,19 +93,23 @@ fetches new/uncached resumes.
 
 ---
 
-## ⚠️ Important: the date column
+## The date column
 
-Per the program owner, eligibility is "last 12 months by **Column H**." In the
-current export, **Column H ("Date Created") is identical across every row** — it
-looks like the date the sheet was exported, not when each member joined. If so,
-the 12-month filter passes *everyone*.
+Eligibility is "last 12 months." The original instruction was **Column H**, but
+in the export **Column H ("Date Created") is identical across every row** — it's
+the date the sheet was exported, not when each member joined, so filtering on it
+would pass *everyone*. We therefore default to **`*first_purchase_date`** (when
+the member joined the program), which is a real per-person date.
 
-The real per-person dates in the sheet are things like `*first_purchase_date`
-and `*Last Engaged Date`. To switch, set the column in `.env` and re-ingest:
+To use a different column, override it and re-ingest:
 
 ```bash
-DATE_COLUMN='*first_purchase_date' npm run ingest -- --csv data/raw.csv
+DATE_COLUMN='Date Created' npm run ingest -- --csv data/raw.csv        # original Column H
+DATE_COLUMN='*Last Engaged Date' npm run ingest -- --csv data/raw.csv  # recency-based
 ```
+
+Members with a blank value in the chosen column are excluded; the ingest output
+reports how many were skipped so you can sanity-check the count.
 
 ---
 
@@ -121,7 +125,7 @@ All optional, via `.env` (see `.env.example`):
 | `SHORTLIST_SIZE` | `12` | How many members Claude deep-scores per search. |
 | `RESULTS_SIZE` | `8` | How many final candidates to show. |
 | `DATE_WINDOW_MONTHS` | `12` | Eligibility window. |
-| `DATE_COLUMN` | `Date Created` | Sheet column used for the eligibility window. |
+| `DATE_COLUMN` | `*first_purchase_date` | Sheet column used for the eligibility window. |
 | `REQUIRE_OPEN_RESUME` | `false` | If `true`, only members with an accessible resume are indexed. |
 | `PORT` | `3000` | Dashboard port. |
 
