@@ -247,6 +247,7 @@ async function pool(items, limit, fn) {
 export async function matchCandidates(jd, opts = {}) {
   const shortlistSize = opts.shortlistSize || config.shortlistSize;
   const resultsSize = opts.resultsSize || config.resultsSize;
+  const minScore = opts.minScore ?? config.minScore;
   const onlyWithResume = opts.onlyWithResume || false;
 
   let candidates = loadCandidates();
@@ -267,11 +268,14 @@ export async function matchCandidates(jd, opts = {}) {
   });
 
   scored.sort((a, b) => b.score - a.score);
-  const results = scored.slice(0, resultsSize).map((r) => ({
+  const qualifying = scored.filter((r) => r.score >= minScore).slice(0, resultsSize);
+  const results = qualifying.map((r) => ({
     name: r.candidate.name,
     email: r.candidate.email,
     linkedin: r.candidate.linkedin,
-    resumeLink: r.candidate.resumeLink || r.candidate.revisedResumeDoc || null,
+    // Prefer the polished revised resume doc; fall back to the raw link. Points
+    // straight at the Google Doc/Drive URL.
+    resumeLink: r.candidate.revisedResumeDoc || r.candidate.resumeLink || null,
     hasFullResume: Boolean(r.candidate.resumeAccessible && r.candidate.resumeText),
     field: r.candidate.field,
     targetRoles: r.candidate.targetRoles || [],
@@ -287,6 +291,8 @@ export async function matchCandidates(jd, opts = {}) {
     requirements: req,
     poolSize: candidates.length,
     shortlistSize: shortlist.length,
+    minScore,
+    qualifyingCount: results.length,
     results,
   };
 }

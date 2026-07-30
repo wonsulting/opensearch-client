@@ -1,12 +1,13 @@
 # Candidate Matching Dashboard
 
-Paste a partner's **job description** → get the **5–10 best-fit members** from the
-Wonsulting Job Search Program, each with:
+Paste a partner's **job description** → get every **member scoring 60+** from the
+Wonsulting Job Search Program (threshold adjustable), each with:
 
 - a **0–100 fit score** + tier (Strong / Good / Possible / Weak)
 - a **2–3 sentence "why they're a great fit"** grounded in real overlap
 - their **past positions + companies**
-- LinkedIn / resume links, and whether a full resume is on file
+- **LinkedIn, Resume (direct link to the doc), and Email** for easy outreach
+- whether a full resume is on file
 
 It's a small local web app: a Node server + a single-page dashboard. Candidate
 data stays on your machine (it's PII), and Claude does the scoring.
@@ -17,10 +18,10 @@ data stays on your machine (it's PII), and Claude does the scoring.
 
 ```
 Paste JD ──▶ 1. Claude parses the JD into structured requirements (skills, titles, seniority…)
-             2. Fast keyword pass ranks EVERY eligible member, forwards the top ~12
+             2. Fast keyword pass ranks EVERY eligible member, forwards the closest ~25
              3. Claude reads each shortlisted member (structured profile + full resume
                 when available) and scores them against the JD
-             4. Dashboard shows the top 5–10, sorted by score
+             4. Dashboard shows EVERYONE scoring 60+ (adjustable), sorted by score
 ```
 
 Only members whose **`*first_purchase_date`** is within the **last 12 months**
@@ -122,8 +123,9 @@ All optional, via `.env` (see `.env.example`):
 | `ANTHROPIC_API_KEY` | — | **Required.** Your Claude API key. |
 | `MATCH_MODEL` | `claude-sonnet-5` | Model that deep-scores each shortlisted member. |
 | `PARSE_MODEL` | `claude-haiku-4-5-20251001` | Model that parses the JD once per search. |
-| `SHORTLIST_SIZE` | `12` | How many members Claude deep-scores per search. |
-| `RESULTS_SIZE` | `8` | How many final candidates to show. |
+| `MIN_SCORE` | `60` | Only show members scoring at/above this (0–100). All qualifying members are shown. |
+| `SHORTLIST_SIZE` | `25` | How many closest members Claude deep-scores per search (the pool the 60+ filter draws from). |
+| `RESULTS_SIZE` | `50` | Safety cap on cards rendered (rarely hit). |
 | `DATE_WINDOW_MONTHS` | `12` | Eligibility window. |
 | `DATE_COLUMN` | `*first_purchase_date` | Sheet column used for the eligibility window. |
 | `REQUIRE_OPEN_RESUME` | `false` | If `true`, only members with an accessible resume are indexed. |

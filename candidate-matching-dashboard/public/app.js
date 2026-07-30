@@ -57,6 +57,7 @@ function renderCard(c) {
   const links = tpl.querySelector('.links');
   if (c.linkedin) links.appendChild(anchor(normalizeUrl(c.linkedin), 'LinkedIn'));
   if (c.resumeLink) links.appendChild(anchor(c.resumeLink, 'Resume'));
+  if (c.email) links.appendChild(anchor('mailto:' + c.email, 'Email'));
   const badge = document.createElement('span');
   badge.className = 'badge' + (c.hasFullResume ? ' full' : '');
   badge.textContent = c.hasFullResume ? 'full resume' : 'profile only';
@@ -124,7 +125,7 @@ async function run() {
       body: JSON.stringify({
         jobDescription: jd,
         options: {
-          resultsSize: parseInt($('#resultsSize').value, 10),
+          minScore: parseInt($('#minScore').value, 10),
           shortlistSize: parseInt($('#shortlistSize').value, 10),
           onlyWithResume: $('#onlyResume').checked,
         },
@@ -136,13 +137,13 @@ async function run() {
     renderRequirements(data.requirements);
     const results = $('#results');
     if (!data.results.length) {
-      $('#empty').textContent = 'No candidates matched. Try a broader description or turn off the resume-only filter.';
+      $('#empty').textContent = `No members scored ${data.minScore} or higher for this role. Try lowering the min score, broadening the description, or turning off the resume-only filter.`;
       $('#empty').classList.remove('hidden');
     } else {
       data.results.forEach((c) => results.appendChild(renderCard(c)));
       const note = document.createElement('p');
       note.style.cssText = 'color:var(--muted);font-size:12px;text-align:center;margin-top:10px';
-      note.textContent = `Scored top ${data.shortlistSize} of ${data.poolSize} eligible members.`;
+      note.textContent = `${data.qualifyingCount} member${data.qualifyingCount === 1 ? '' : 's'} scored ${data.minScore}+ · deep-scored the ${data.shortlistSize} closest of ${data.poolSize} eligible.`;
       results.appendChild(note);
     }
   } catch (e) {

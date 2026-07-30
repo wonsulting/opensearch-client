@@ -13,10 +13,15 @@ export const config = {
   parseModel: process.env.PARSE_MODEL || 'claude-haiku-4-5-20251001',
 
   // --- Search shape -------------------------------------------------------
-  // The fast keyword pass ranks everyone, then forwards this many to Claude.
-  shortlistSize: int(process.env.SHORTLIST_SIZE, 12),
-  // How many final candidates the dashboard shows.
-  resultsSize: int(process.env.RESULTS_SIZE, 8),
+  // The fast keyword pass ranks everyone, then forwards this many to Claude for
+  // deep scoring. This is the pool the score>=minScore filter draws from, so
+  // keep it generous enough to cover everyone who might clear the bar.
+  shortlistSize: int(process.env.SHORTLIST_SIZE, 25),
+  // Only show candidates scoring at or above this (0-100). All qualifying
+  // candidates are shown regardless of count.
+  minScore: int(process.env.MIN_SCORE, 60),
+  // Hard safety cap on how many cards to render (very rarely hit).
+  resultsSize: int(process.env.RESULTS_SIZE, 50),
   // How many deep-scoring Claude calls run at once.
   concurrency: int(process.env.MATCH_CONCURRENCY, 4),
 
