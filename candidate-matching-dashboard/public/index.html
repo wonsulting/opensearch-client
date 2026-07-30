@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Candidate Matcher · Wonsulting Job Search Program</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <h1>Candidate Matcher</h1>
+          <p class="sub">Wonsulting Job Search Program</p>
+        </div>
+      </div>
+      <div id="status" class="status">Checking index…</div>
+    </header>
+
+    <main>
+      <section class="panel input-panel">
+        <label for="jd" class="label">Partner job description</label>
+        <textarea id="jd" placeholder="Paste the full job description from your partner here — title, responsibilities, required skills, seniority, location…"></textarea>
+
+        <div class="controls">
+          <div class="control">
+            <label for="resultsSize">Show top</label>
+            <select id="resultsSize">
+              <option>5</option>
+              <option selected>8</option>
+              <option>10</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="shortlistSize">Deep-score</label>
+            <select id="shortlistSize">
+              <option>8</option>
+              <option selected>12</option>
+              <option>20</option>
+            </select>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="onlyResume" />
+            Only members with a full resume on file
+          </label>
+          <button id="run" class="primary">Find candidates</button>
+        </div>
+      </section>
+
+      <section id="reqSummary" class="req hidden"></section>
+
+      <section id="results" class="results"></section>
+      <div id="empty" class="empty">
+        Paste a job description and hit <strong>Find candidates</strong> to see the best-fit members.
+      </div>
+    </main>
+
+    <template id="cardTpl">
+      <article class="card">
+        <div class="score-col">
+          <div class="ring"><span class="score"></span></div>
+          <div class="tier"></div>
+        </div>
+        <div class="body">
+          <div class="card-head">
+            <h3 class="name"></h3>
+            <div class="links"></div>
+          </div>
+          <p class="whyfit"></p>
+          <div class="positions">
+            <h4>Past positions</h4>
+            <ul class="poslist"></ul>
+          </div>
+          <div class="sg">
+            <div class="strengths"><h4>Strengths</h4><ul></ul></div>
+            <div class="gaps"><h4>Gaps</h4><ul></ul></div>
+          </div>
+        </div>
+      </article>
+    </template>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

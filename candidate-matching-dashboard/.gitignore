@@ -1,0 +1,9 @@
+node_modules/
+.env
+# Local Google OAuth artifacts used only by the refresh/ingest step
+credentials.json
+token.json
+# Raw exports and resume text cache produced by ingest (may contain candidate PII)
+data/raw*.csv
+data/resume-cache/
+# Keep the seed index (data/candidates.json) tracked so the app works out of the box.

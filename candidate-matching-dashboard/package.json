@@ -1,0 +1,25 @@
+{
+  "name": "candidate-matching-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Match Wonsulting Job Search Program members to a partner job description and surface the best-fit candidates.",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "ingest": "node src/ingest.mjs",
+    "check": "node --check server.mjs && node --check src/match.mjs && node --check src/ingest.mjs && node --check src/anthropic.mjs && node --check src/config.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.65.0",
+    "csv-parse": "^5.6.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "optionalDependencies": {
+    "googleapis": "^144.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

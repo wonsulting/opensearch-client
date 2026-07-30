@@ -1,0 +1,148 @@
+# Candidate Matching Dashboard
+
+Paste a partner's **job description** → get the **5–10 best-fit members** from the
+Wonsulting Job Search Program, each with:
+
+- a **0–100 fit score** + tier (Strong / Good / Possible / Weak)
+- a **2–3 sentence "why they're a great fit"** grounded in real overlap
+- their **past positions + companies**
+- LinkedIn / resume links, and whether a full resume is on file
+
+It's a small local web app: a Node server + a single-page dashboard. Candidate
+data stays on your machine (it's PII), and Claude does the scoring.
+
+---
+
+## How it works
+
+```
+Paste JD ──▶ 1. Claude parses the JD into structured requirements (skills, titles, seniority…)
+             2. Fast keyword pass ranks EVERY eligible member, forwards the top ~12
+             3. Claude reads each shortlisted member (structured profile + full resume
+                when available) and scores them against the JD
+             4. Dashboard shows the top 5–10, sorted by score
+```
+
+Only members whose sheet **"Date Created" (Column H)** is within the **last 12
+months** are eligible. Locked/unshared resumes are skipped — those members are
+still matched on their structured profile (target roles, top skills, background
+summary), and the card is flagged `profile only`.
+
+---
+
+## Quick start
+
+```bash
+cd candidate-matching-dashboard
+npm install
+cp .env.example .env          # then paste your Claude API key into .env
+npm start                     # ▶ http://localhost:3000
+```
+
+Get a Claude API key at <https://console.anthropic.com/> → **API Keys**.
+
+The app ships with a small **seed index** (`data/candidates.json`) of real
+members so you can try it immediately. Two of them have full resume text; the
+rest match on their structured profile. To load the whole program, rebuild the
+index below.
+
+---
+
+## Building the full index
+
+The candidate index is built from a CSV export of the **"All Time Resumes"**
+sheet.
+
+### Structured only (no Google setup — recommended first)
+
+1. In the Google Sheet: **File → Download → Comma-separated values (.csv)**
+2. Save it as `candidate-matching-dashboard/data/raw.csv`
+3. Build the index:
+
+   ```bash
+   npm run ingest -- --csv data/raw.csv
+   ```
+
+This filters to the last 12 months (Column H), extracts each member's structured
+profile, and writes `data/candidates.json`. Matching works great on this alone —
+the background summary, target roles, and top skills are rich signal.
+
+### Add full resume text (optional, richer matching)
+
+Resume documents live in Google Drive, so this step needs Google access:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/): create an OAuth
+   **Desktop app** client with the **Google Drive API** enabled, download it as
+   `credentials.json` into this folder.
+2. Generate a `token.json` once (any standard `googleapis` OAuth quickstart
+   works) with the scope `https://www.googleapis.com/auth/drive.readonly`, using
+   the same Google account that can open the sheet's resume links.
+3. Re-run ingest with resumes:
+
+   ```bash
+   npm install googleapis
+   npm run ingest -- --csv data/raw.csv --resumes
+   ```
+
+Open (shared) Google-Doc resumes are exported to text and cached in
+`data/resume-cache/`; locked ones are skipped automatically. Re-running only
+fetches new/uncached resumes.
+
+> `credentials.json`, `token.json`, `data/raw*.csv`, and `data/resume-cache/`
+> are git-ignored — they hold credentials or candidate PII.
+
+---
+
+## ⚠️ Important: the date column
+
+Per the program owner, eligibility is "last 12 months by **Column H**." In the
+current export, **Column H ("Date Created") is identical across every row** — it
+looks like the date the sheet was exported, not when each member joined. If so,
+the 12-month filter passes *everyone*.
+
+The real per-person dates in the sheet are things like `*first_purchase_date`
+and `*Last Engaged Date`. To switch, set the column in `.env` and re-ingest:
+
+```bash
+DATE_COLUMN='*first_purchase_date' npm run ingest -- --csv data/raw.csv
+```
+
+---
+
+## Configuration
+
+All optional, via `.env` (see `.env.example`):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | — | **Required.** Your Claude API key. |
+| `MATCH_MODEL` | `claude-sonnet-5` | Model that deep-scores each shortlisted member. |
+| `PARSE_MODEL` | `claude-haiku-4-5-20251001` | Model that parses the JD once per search. |
+| `SHORTLIST_SIZE` | `12` | How many members Claude deep-scores per search. |
+| `RESULTS_SIZE` | `8` | How many final candidates to show. |
+| `DATE_WINDOW_MONTHS` | `12` | Eligibility window. |
+| `DATE_COLUMN` | `Date Created` | Sheet column used for the eligibility window. |
+| `REQUIRE_OPEN_RESUME` | `false` | If `true`, only members with an accessible resume are indexed. |
+| `PORT` | `3000` | Dashboard port. |
+
+## Cost & privacy
+
+- Each search makes **1 small JD-parse call + one deep-score call per shortlisted
+  member** (default 12). With Sonnet that's roughly a few cents per search.
+- Candidate data never leaves your machine except the shortlisted profiles/résumés
+  sent to the Claude API for scoring. Don't deploy this publicly without adding
+  auth — it exposes member PII.
+
+## Project layout
+
+```
+candidate-matching-dashboard/
+├── server.mjs            Express server + /api/match, /api/health
+├── src/
+│   ├── config.mjs        All tunables (env-overridable)
+│   ├── anthropic.mjs     Claude client (forced-JSON tool calls)
+│   ├── match.mjs         Parse JD → keyword pre-rank → deep score
+│   └── ingest.mjs        CSV → filtered, structured index (+ optional resumes)
+├── public/               The dashboard (index.html, app.js, style.css)
+└── data/candidates.json  The candidate index (seeded; rebuild with ingest)
+```
