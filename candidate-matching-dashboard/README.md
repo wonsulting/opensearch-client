@@ -49,6 +49,39 @@ index below.
 
 ---
 
+## Deploy for your whole team (Render)
+
+Hosts the dashboard at a private URL your team reaches with a shared password.
+Candidate data stays behind the login; your Claude API key lives only on the
+server (teammates never see or need it — all searches bill to that one key).
+
+**One-time setup (~10 min):**
+
+1. Keep the GitHub repo **private** (it holds candidate data). It already is.
+2. Push the branch, or merge it into the branch Render will deploy.
+3. Go to <https://render.com> → sign up (you can log in with GitHub).
+4. **New +** → **Blueprint** → connect this repo. Render reads `render.yaml`
+   and creates the service automatically.
+5. It will ask you to fill in two secrets:
+   - `ANTHROPIC_API_KEY` → your Claude API key
+   - `APP_PASSWORD` → any team password you choose
+6. Click **Apply / Deploy**. In ~2 minutes you get a URL like
+   `https://candidate-matcher.onrender.com`.
+7. Share the **URL + password** with your team. Done.
+
+**Updating the member list after launch:** rebuild the index locally
+(`npm run ingest -- --csv data/raw.csv`), then `git add`, `git commit`, and
+`git push`. Render redeploys automatically. (Because the rebuilt
+`data/candidates.json` contains member data, keep the repo private.)
+
+**Changing the password / key:** edit the value in the Render dashboard
+(Environment tab) and save — it redeploys. Changing `APP_PASSWORD` logs everyone
+out.
+
+> Note: the Render **Starter** plan (~$7/mo) keeps the app always-on. The free
+> plan works but "sleeps" when idle, so the first visit after a quiet spell takes
+> ~30s to wake up.
+
 ## Building the full index
 
 The candidate index is built from a CSV export of the **"All Time Resumes"**
@@ -121,6 +154,7 @@ All optional, via `.env` (see `.env.example`):
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | — | **Required.** Your Claude API key. |
+| `APP_PASSWORD` | — (open) | Set to require a shared password before anyone can use the app. Leave blank for local use. |
 | `MATCH_MODEL` | `claude-sonnet-5` | Model that deep-scores each shortlisted member. |
 | `PARSE_MODEL` | `claude-haiku-4-5-20251001` | Model that parses the JD once per search. |
 | `MIN_SCORE` | `60` | Only show members scoring at/above this (0–100). All qualifying members are shown. |

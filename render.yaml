@@ -1,0 +1,21 @@
+# Render Blueprint for the Candidate Matching Dashboard.
+# In Render: New + → "Blueprint" → connect this repo. Render reads this file,
+# then prompts you to enter the two secret values (your Claude API key and a
+# team password). See candidate-matching-dashboard/README.md → "Deploy for your
+# whole team".
+services:
+  - type: web
+    name: candidate-matcher
+    runtime: node
+    plan: starter            # ~$7/mo, always-on (avoids slow cold starts)
+    rootDir: candidate-matching-dashboard
+    buildCommand: npm install
+    startCommand: npm start
+    autoDeploy: true         # redeploys automatically when you push new data/code
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false           # you paste your Claude API key in the Render UI
+      - key: APP_PASSWORD
+        sync: false           # you set the shared team password in the Render UI
+      - key: NODE_VERSION
+        value: "22"

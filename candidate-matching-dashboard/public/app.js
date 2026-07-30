@@ -5,6 +5,7 @@ async function refreshStatus() {
   try {
     const r = await fetch('/api/health');
     const h = await r.json();
+    if (h.authEnabled) $('#logout').classList.remove('hidden');
     if (!h.candidateCount) {
       el.textContent = 'No candidate index — run `npm run ingest`';
       el.className = 'status bad';
