@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   WONSULTING BRAND PALETTE
+   --------------------------------------------------------------------------
+   The whole site is themed from the tokens below. To match the exact brand
+   colors, replace these hex values (deep navy blue + light green) and every
+   button, sidebar, badge and accent updates automatically.
+   ========================================================================== */
+@theme {
+  /* Deep navy blue — primary brand color (sidebar, headers, primary text). */
+  --color-navy-50: #eef2fb;
+  --color-navy-100: #d6ddf3;
+  --color-navy-200: #aab8e4;
+  --color-navy-300: #7889cf;
+  --color-navy-400: #47599f;
+  --color-navy-500: #263a76;
+  --color-navy-600: #1a2b5e;
+  --color-navy-700: #142450;
+  --color-navy-800: #0f1c40;
+  --color-navy-900: #0b1533;
+  --color-navy-950: #060d22;
+
+  /* Light green — accent color (buttons, highlights, active states). */
+  --color-green-50: #eafaf1;
+  --color-green-100: #cdf2dd;
+  --color-green-200: #a2e7c1;
+  --color-green-300: #74d9a2;
+  --color-green-400: #4ecb87;
+  --color-green-500: #2fb46e;
+  --color-green-600: #1f9459;
+  --color-green-700: #1a7548;
+  --color-green-800: #175c3a;
+  --color-green-900: #124b30;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
+    Arial, "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* Thin, unobtrusive scrollbars inside scrollable panes. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-navy-300) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background-color: var(--color-navy-300);
+  border-radius: 9999px;
+}

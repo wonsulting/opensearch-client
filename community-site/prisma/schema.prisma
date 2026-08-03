@@ -1,0 +1,127 @@
+// Wonsulting Community — data model
+// Slack-style community for the B2B Job-Placement Initiative.
+// Three channels, invite-by-email onboarding, real-name/photo join rules,
+// and "react = consent" resume sharing in the Hiring Now channel.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// A member of the community. Join rules require a real first name,
+// last name, email and profile photo before an account is considered valid.
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  firstName String
+  lastName  String
+  photoUrl  String? // required to be "complete"; enforced in app logic
+  role      Role     @default(MEMBER)
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+
+  sessions       Session[]
+  posts          Post[]
+  reactions      Reaction[]
+  invitesCreated Invite[]   @relation("InviteCreatedBy")
+}
+
+enum Role {
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+enum Status {
+  ACTIVE
+  REMOVED
+}
+
+// An email invitation. Admins create these in the admin panel and share
+// the resulting link. Sign-in itself is via magic link once a member exists.
+model Invite {
+  id         String       @id @default(cuid())
+  email      String
+  token      String       @unique
+  status     InviteStatus @default(PENDING)
+  role       Role         @default(MEMBER)
+  createdAt  DateTime     @default(now())
+  acceptedAt DateTime?
+
+  createdById String?
+  createdBy   User?   @relation("InviteCreatedBy", fields: [createdById], references: [id])
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+// A cookie-backed session token (opaque, stored server-side).
+// A PENDING_LOGIN row doubles as a magic-link token: created when a member
+// requests a login link and promoted to ACTIVE when they click it.
+model Session {
+  id        String      @id @default(cuid())
+  token     String      @unique
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      SessionKind @default(ACTIVE)
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+}
+
+enum SessionKind {
+  ACTIVE
+  PENDING_LOGIN
+}
+
+// One of the three community channels.
+model Channel {
+  id          String @id @default(cuid())
+  key         String @unique // hiring-now | weekly | resources
+  name        String
+  description String
+  emoji       String @default("#")
+  sortOrder   Int    @default(0)
+  // In a consent channel a reaction means the member consents to having their
+  // resume shared with the recruiter for that role.
+  consentOnReact Boolean @default(false)
+
+  posts Post[]
+}
+
+// A post inside a channel: a job role (Hiring Now / Weekly) or a resource.
+model Post {
+  id        String  @id @default(cuid())
+  channelId String
+  channel   Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User    @relation(fields: [authorId], references: [id])
+
+  title     String
+  body      String   @default("")
+  company   String? // for job roles
+  location  String? // for job roles
+  applyUrl  String? // "apply directly" link for Weekly / resource link
+  createdAt DateTime @default(now())
+
+  reactions Reaction[]
+}
+
+// A member's reaction to a post. Unique per (post, user).
+// In a consent channel this row is the member's go-ahead to share their resume.
+model Reaction {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+}
