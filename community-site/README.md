@@ -47,6 +47,56 @@ npm run db:reset
 The seed creates the three channels, an admin (Jonathan Javier), a few sample members, and example
 posts/reactions.
 
+## Hiring Now ← Google Sheet automation
+
+Roles flow into the **Active Job Postings — Hiring Now** channel straight from a
+Google Sheet. Any row where **Column J ("Positive response?")** is **Yes** (and a
+role is filled in) becomes a post. Sheet columns map like this:
+
+| Sheet column | Used for |
+| --- | --- |
+| E Company, F Role, G Location | the post's company / title / location |
+| H Job Links (or D Post link) | the "Apply directly" link |
+| L Job Description | the post body |
+| A Name, B Email, C Profile | recruiter contact — **admins & moderators only** |
+| **J Positive response?** | the gate: import when this is **Yes** |
+
+- **Sync now:** admins click *Sync now* in **Manage community** to pull the sheet.
+- **Auto every few minutes:** point any scheduler at
+  `GET /api/sync?secret=YOUR_SECRET` (set `SYNC_SECRET`). Good options: Vercel
+  Cron, [cron-job.org](https://cron-job.org), or a Google Apps Script time trigger.
+- **Job filled:** when a row later leaves "Yes" (or is deleted), the post is
+  **kept** and flagged **"Job is filled! 🎉"**, and stops taking new reactions —
+  so member interest/consent history isn't lost.
+
+**Sheet must be readable by the app.** In Google Sheets: **Share → General access
+→ Anyone with the link → Viewer**, or **File → Share → Publish to web**. Set
+`SHEET_ID`/`SHEET_GID` (or the full `SHEET_CSV_URL`) in your environment.
+
+**Optional — instant on-edit sync (Google Apps Script).** For true real-time,
+add this to the sheet (Extensions → Apps Script) and set an installable
+`onChange` or time-driven trigger:
+
+```js
+function syncCommunity() {
+  UrlFetchApp.fetch("https://YOUR_APP_URL/api/sync?secret=YOUR_SECRET", { muteHttpExceptions: true });
+}
+```
+
+## "Start here" onboarding & master resumes
+
+New members land on a **Start here** page before entering the community. It:
+
+- explains what each channel is for,
+- shows the disclaimer that *interest is not a guaranteed interview — the
+  recruiter reaches out directly if they want to move forward*, and
+- collects the member's **master resume** (PDF/Word).
+
+When a member reacts in Hiring Now (react = consent), that master resume becomes
+downloadable to **admins and moderators** in the consent list under each role, so
+your team can forward it to the recruiter. Members can revisit **Start here** any
+time to update their resume.
+
 ## Changing the brand colors
 
 All theming flows from a single block of tokens at the top of

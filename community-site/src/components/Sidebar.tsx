@@ -44,6 +44,17 @@ export default function Sidebar({
 
       {/* Channels */}
       <nav className="scroll-thin flex-1 overflow-y-auto px-2 py-4">
+        <Link
+          href="/start-here"
+          className={`mb-3 flex items-center gap-2 rounded-md px-2 py-2 text-sm transition ${
+            pathname === "/start-here"
+              ? "bg-white/15 font-semibold text-white"
+              : "text-navy-100 hover:bg-white/10"
+          }`}
+        >
+          <span className="text-base">🚀</span> Start here
+        </Link>
+
         <p className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-navy-400">
           Channels
         </p>

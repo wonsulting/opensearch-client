@@ -90,5 +90,6 @@ export async function acceptInvite(formData: FormData) {
   });
 
   await startSession(user.id);
-  redirect("/channels/hiring-now");
+  // New members go through "Start here" onboarding first (handled by "/").
+  redirect("/");
 }

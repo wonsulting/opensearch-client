@@ -1,19 +1,31 @@
 import Avatar from "@/components/Avatar";
 import CopyButton from "@/components/CopyButton";
+import ActionButton from "@/components/ActionButton";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/url";
 import { fullName } from "@/lib/format";
-import { createInvite, revokeInvite, removeMember, reinstateMember, setRole } from "./actions";
+import { sheetCsvUrl } from "@/lib/sheet";
+import {
+  createInvite,
+  revokeInvite,
+  removeMember,
+  reinstateMember,
+  setRole,
+  syncFromSheet,
+} from "./actions";
 
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; synced?: string; syncError?: string }>;
 }) {
   const admin = await requireAdmin();
-  const { error } = await searchParams;
+  const { error, synced, syncError } = await searchParams;
   const baseUrl = await getBaseUrl();
+  const hiringNowCount = await prisma.post.count({
+    where: { channel: { key: "hiring-now" }, source: "sheet" },
+  });
 
   const [pendingInvites, members] = await Promise.all([
     prisma.invite.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "desc" } }),
@@ -37,6 +49,56 @@ export default async function AdminPage({
             {error}
           </div>
         )}
+
+        {/* Job feed sync */}
+        <section className="rounded-xl border border-navy-100 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-navy-500">
+            Hiring Now — spreadsheet sync
+          </h2>
+          <p className="mt-1 text-sm text-navy-500">
+            Pulls roles from the Google Sheet into <span className="font-medium">Active Job Postings
+            — Hiring Now</span>. Any row where <span className="font-medium">Column J (&quot;Positive
+            response?&quot;)</span> is <span className="font-medium">Yes</span> is posted; rows that
+            later leave &quot;Yes&quot; are kept and flagged <span className="font-medium">Job is
+            filled! 🎉</span>. Currently <span className="font-medium">{hiringNowCount}</span> roles
+            were imported from the sheet.
+          </p>
+
+          {synced && (
+            <div className="mt-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+              ✅ {synced}
+            </div>
+          )}
+          {syncError && (
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {syncError}
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <form action={syncFromSheet}>
+              <ActionButton
+                pendingLabel="Syncing…"
+                className="rounded-lg bg-navy-900 px-5 py-2.5 text-sm font-bold text-green-300 transition hover:bg-navy-800 disabled:opacity-60"
+              >
+                Sync now
+              </ActionButton>
+            </form>
+            <a
+              href={sheetCsvUrl().replace("/export?format=csv&gid=0", "/edit")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-semibold text-navy-600 underline-offset-2 hover:underline"
+            >
+              Open the sheet ↗
+            </a>
+          </div>
+          <p className="mt-3 text-xs text-navy-400">
+            Auto-sync: point a scheduler at <code className="rounded bg-navy-50 px-1">/api/sync?secret=…</code>{" "}
+            every few minutes (set <code className="rounded bg-navy-50 px-1">SYNC_SECRET</code>). The
+            sheet must be shared &quot;Anyone with the link: Viewer&quot; or published to the web.
+          </p>
+        </section>
 
         {/* Invite */}
         <section className="rounded-xl border border-navy-100 bg-white p-5 shadow-sm">

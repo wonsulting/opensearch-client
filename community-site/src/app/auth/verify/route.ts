@@ -14,5 +14,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=expired", origin));
   }
 
-  return NextResponse.redirect(new URL("/channels/hiring-now", origin));
+  // "/" dispatches to the right landing page (members → Start here first).
+  return NextResponse.redirect(new URL("/", origin));
 }

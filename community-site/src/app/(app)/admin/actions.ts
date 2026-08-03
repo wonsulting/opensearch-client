@@ -4,6 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, generateToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { syncHiringNowFromSheet } from "@/lib/sheet";
+
+export async function syncFromSheet() {
+  const admin = await requireAdmin();
+  const r = await syncHiringNowFromSheet(admin.id);
+  revalidatePath("/admin");
+  revalidatePath("/channels/hiring-now");
+  if (!r.ok) {
+    redirect("/admin?syncError=" + encodeURIComponent(r.error ?? "Sync failed."));
+  }
+  const summary = `Added ${r.created}, updated ${r.updated}, marked filled ${r.filled} (from ${r.eligible} eligible rows).`;
+  redirect("/admin?synced=" + encodeURIComponent(summary));
+}
 
 export async function createInvite(formData: FormData) {
   const admin = await requireAdmin();

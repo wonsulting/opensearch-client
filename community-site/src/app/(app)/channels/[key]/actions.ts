@@ -8,13 +8,16 @@ import { prisma } from "@/lib/prisma";
 export async function toggleReaction(postId: string, channelKey: string) {
   const user = await requireUser();
 
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { status: true } });
+  if (!post) return;
+  // No new interest on filled roles (but allow removing an existing reaction).
   const existing = await prisma.reaction.findUnique({
     where: { postId_userId: { postId, userId: user.id } },
   });
 
   if (existing) {
     await prisma.reaction.delete({ where: { id: existing.id } });
-  } else {
+  } else if (post.status !== "FILLED") {
     await prisma.reaction.create({ data: { postId, userId: user.id } });
   }
 

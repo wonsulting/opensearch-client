@@ -65,7 +65,14 @@ async function main() {
       await prisma.user.upsert({
         where: { email: m.email },
         update: {},
-        create: { ...m, role: "MEMBER", status: "ACTIVE" },
+        create: {
+          ...m,
+          role: "MEMBER",
+          status: "ACTIVE",
+          onboardedAt: new Date(),
+          resumeUrl: "/sample-resume.pdf",
+          resumeName: `${m.firstName}_${m.lastName}_Resume.pdf`,
+        },
       }),
     );
   }

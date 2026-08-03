@@ -89,6 +89,12 @@ export async function requireAdmin(): Promise<User> {
   return user;
 }
 
+/** Where a signed-in user should land: members must finish "Start here" first. */
+export function landingPath(user: Pick<User, "role" | "onboardedAt">): string {
+  if (user.role === "MEMBER" && !user.onboardedAt) return "/start-here";
+  return "/channels/hiring-now";
+}
+
 /**
  * Create a pending magic-login token for an existing member and return the
  * absolute verify URL. In the MVP we surface this link in the UI instead of

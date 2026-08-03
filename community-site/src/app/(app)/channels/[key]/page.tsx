@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import PostComposer from "@/components/PostComposer";
 import ReactButton from "@/components/ReactButton";
@@ -10,12 +10,15 @@ export default async function ChannelPage({ params }: { params: Promise<{ key: s
   const { key } = await params;
   const user = await requireUser();
 
+  // Members must finish "Start here" (incl. master resume) before browsing.
+  if (user.role === "MEMBER" && !user.onboardedAt) redirect("/start-here");
+
   const channel = await prisma.channel.findUnique({ where: { key } });
   if (!channel) notFound();
 
   const posts = await prisma.post.findMany({
     where: { channelId: channel.id },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }], // OPEN before FILLED
     include: {
       author: true,
       reactions: { include: { user: true }, orderBy: { createdAt: "asc" } },
@@ -23,7 +26,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ key: s
   });
 
   const canPost = user.role === "ADMIN" || user.role === "MODERATOR";
-  const isAdmin = user.role === "ADMIN";
+  const canModerate = canPost; // admins + moderators can see resumes / recruiter contact
   const variant = channel.key === "resources" ? "resource" : "job";
 
   return (
@@ -40,7 +43,9 @@ export default async function ChannelPage({ params }: { params: Promise<{ key: s
             <span aria-hidden="true">🙋</span>
             <span>
               <span className="font-semibold">Reacting = consent.</span> React to a role and we&apos;ll
-              pull your resume and share it directly with the recruiter for that role.
+              pull your master resume and share it directly with the recruiter. Being interested
+              isn&apos;t a guarantee of an interview — the recruiter reaches out directly if they want
+              to move forward.
             </span>
           </div>
         )}
@@ -56,18 +61,21 @@ export default async function ChannelPage({ params }: { params: Promise<{ key: s
               <p className="text-sm font-semibold text-navy-700">Nothing here yet.</p>
               <p className="mt-1 text-sm text-navy-400">
                 {canPost
-                  ? "Be the first to post — moderators keep this channel fresh."
-                  : "Check back soon — new posts land here regularly."}
+                  ? "Be the first to post — or sync roles from the spreadsheet in Manage community."
+                  : "Check back soon — new roles land here regularly."}
               </p>
             </div>
           ) : (
             <ul className="space-y-4">
               {posts.map((post) => {
                 const reacted = post.reactions.some((r) => r.userId === user.id);
+                const filled = post.status === "FILLED";
                 return (
                   <li
                     key={post.id}
-                    className="rounded-xl border border-navy-100 bg-white p-5 shadow-sm"
+                    className={`rounded-xl border bg-white p-5 shadow-sm ${
+                      filled ? "border-navy-100 opacity-75" : "border-navy-100"
+                    }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <Avatar user={post.author} size="sm" />
@@ -75,6 +83,11 @@ export default async function ChannelPage({ params }: { params: Promise<{ key: s
                         <span className="font-semibold text-navy-900">{fullName(post.author)}</span>
                         <span className="ml-2 text-xs text-navy-400">{timeAgo(post.createdAt)}</span>
                       </div>
+                      {filled && (
+                        <span className="ml-auto rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800">
+                          🎉 Job is filled!
+                        </span>
+                      )}
                     </div>
 
                     <div className="mt-3">
@@ -87,7 +100,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ key: s
                       {post.body && (
                         <p className="mt-2 whitespace-pre-wrap text-sm text-navy-600">{post.body}</p>
                       )}
-                      {post.applyUrl && (
+                      {post.applyUrl && !filled && (
                         <a
                           href={post.applyUrl}
                           target="_blank"
@@ -99,31 +112,59 @@ export default async function ChannelPage({ params }: { params: Promise<{ key: s
                       )}
                     </div>
 
+                    {/* Recruiter contact — admins & moderators only. */}
+                    {canModerate && (post.recruiterName || post.recruiterContact) && (
+                      <p className="mt-3 rounded-md bg-navy-50 px-3 py-1.5 text-xs text-navy-500">
+                        <span className="font-semibold text-navy-600">Contact:</span>{" "}
+                        {post.recruiterName}
+                        {post.recruiterContact ? ` · ${post.recruiterContact}` : ""}
+                      </p>
+                    )}
+
                     <div className="mt-4 flex items-center justify-between border-t border-navy-50 pt-3">
-                      <ReactButton
-                        postId={post.id}
-                        channelKey={channel.key}
-                        reacted={reacted}
-                        count={post.reactions.length}
-                        consentOnReact={channel.consentOnReact}
-                      />
+                      {filled ? (
+                        <span className="text-sm font-medium text-navy-400">
+                          This role is no longer accepting interest.
+                          {post.reactions.length > 0 && ` ${post.reactions.length} reacted.`}
+                        </span>
+                      ) : (
+                        <ReactButton
+                          postId={post.id}
+                          channelKey={channel.key}
+                          reacted={reacted}
+                          count={post.reactions.length}
+                          consentOnReact={channel.consentOnReact}
+                        />
+                      )}
                     </div>
 
-                    {/* Admin-only view of who consented, for pulling resumes. */}
-                    {isAdmin && channel.consentOnReact && post.reactions.length > 0 && (
+                    {/* Who consented — admins & moderators, for forwarding resumes. */}
+                    {canModerate && channel.consentOnReact && post.reactions.length > 0 && (
                       <div className="mt-3 rounded-lg bg-navy-50 px-3 py-2.5">
                         <p className="text-[11px] font-bold uppercase tracking-wide text-navy-500">
                           Interested · consented to resume share ({post.reactions.length})
                         </p>
-                        <ul className="mt-2 flex flex-wrap gap-2">
+                        <ul className="mt-2 space-y-1.5">
                           {post.reactions.map((r) => (
                             <li
                               key={r.id}
-                              className="flex items-center gap-1.5 rounded-full bg-white px-2 py-1 text-xs font-medium text-navy-700 ring-1 ring-navy-100"
+                              className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-navy-700 ring-1 ring-navy-100"
                             >
                               <Avatar user={r.user} size="sm" className="!h-5 !w-5 !text-[9px]" />
-                              {fullName(r.user)}
+                              <span>{fullName(r.user)}</span>
                               <span className="text-navy-400">· {r.user.email}</span>
+                              {r.user.resumeUrl ? (
+                                <a
+                                  href={r.user.resumeUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="ml-auto rounded-md bg-green-500 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-green-600"
+                                >
+                                  📄 Resume
+                                </a>
+                              ) : (
+                                <span className="ml-auto text-[11px] text-amber-600">no resume</span>
+                              )}
                             </li>
                           ))}
                         </ul>

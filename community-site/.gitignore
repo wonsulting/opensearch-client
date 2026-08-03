@@ -34,6 +34,7 @@ yarn-error.log*
 # committed for one-command setup. Ignore any other .env variants (real secrets).
 .env*
 !.env
+!.env.example
 
 # vercel
 .vercel

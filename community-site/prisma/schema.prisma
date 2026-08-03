@@ -24,6 +24,12 @@ model User {
   status    Status   @default(ACTIVE)
   createdAt DateTime @default(now())
 
+  // Master resume shared with recruiters when the member reacts (consents) in
+  // the Hiring Now channel. Collected during the "Start here" onboarding.
+  resumeUrl   String?
+  resumeName  String?
+  onboardedAt DateTime? // set when the member finishes "Start here"
+
   sessions       Session[]
   posts          Post[]
   reactions      Reaction[]
@@ -104,13 +110,28 @@ model Post {
   author    User    @relation(fields: [authorId], references: [id])
 
   title     String
-  body      String   @default("")
+  body      String     @default("")
   company   String? // for job roles
   location  String? // for job roles
   applyUrl  String? // "apply directly" link for Weekly / resource link
-  createdAt DateTime @default(now())
+  status    PostStatus @default(OPEN)
+  createdAt DateTime   @default(now())
+
+  // Provenance for roles imported from the Google Sheet. externalKey is a
+  // stable per-row key so re-syncing updates rather than duplicates. Recruiter
+  // contact (from sheet cols A–C) is admin/moderator-only — who to send the
+  // consenting member's resume to.
+  source          String? // "sheet" for spreadsheet imports, null for manual posts
+  externalKey     String? @unique
+  recruiterName   String?
+  recruiterContact String?
 
   reactions Reaction[]
+}
+
+enum PostStatus {
+  OPEN
+  FILLED // role is no longer "Yes" in the sheet — someone was hired
 }
 
 // A member's reaction to a post. Unique per (post, user).
